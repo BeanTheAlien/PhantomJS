@@ -4453,6 +4453,22 @@ class Scene {
         this.ctx.lineTo(origin.x + Math.cos(angle) * dist, origin.y + Math.sin(angle) * dist);
         this.ctx.stroke();
     }
+    lnTo(pos: Vector, color: GFill): void;
+    lnTo(x: number, y: number, color: GFill): void;
+    lnTo(xp: number | Vector, yc: number | GFill, c?: GFill) {
+        if(c) this.color = c;
+        else if(typeof yc != "number") this.color = yc;
+        this.lncTo(xp as any, yc as any);
+    }
+    lncTo(pos: Vector): void;
+    lncTo(x: number, y: number): void;
+    lncTo(xp: number | Vector, y?: number) {
+        if(objIs(xp, Vector)) {
+            this.ctx.lineTo(xp.x, xp.y);
+        } else if(typeof y == "number") {
+            this.ctx.lineTo(xp, y);
+        }
+    }
     ln(points: Vector[], color: GFill) {
         this.color = color;
         this.ctx.beginPath();
@@ -7552,6 +7568,7 @@ class RadialLight extends Light<RadialLightGenOpts> {
         this.__validate();
         this.scene.save();
         this.scene.gco = this.gco;
+        this.scene.color = this.ownGrad!;
         this.scene.circ(this.x, this.y, this.genOpts.rad, this.ownGrad!);
         this.scene.res();
     }
@@ -7573,6 +7590,18 @@ class BeamLight extends Light<BeamLightGenOpts> {
         this.scene.save();
         const sw = this.genOpts.w;
         const ew = Math.tan(this.genOpts.spread / 2) * this.genOpts.len * 2;
+        this.scene.goto(this.x, this.y);
+        this.scene.rot(this.genOpts.rot);
+        this.scene.gco = this.gco;
+        this.scene.color = this.ownGrad!;
+        this.scene.ctx.beginPath();
+        this.scene.goto(0, -sw / 2);
+        this.scene.lncTo(this.genOpts.len, -ew / 2);
+        this.scene.lncTo(this.genOpts.len, ew / 2);
+        this.scene.lncTo(0, sw / 2);
+        this.scene.ctx.closePath();
+        this.scene.ctx.fill();
+        this.scene.res();
     }
 }
 type OpeningMode = "_self" | "_blank" | "_parent" | "_top" | "_unfencedTop";
@@ -8413,6 +8442,6 @@ export {
 
     PerlinTerrain1DGenerator, circInt, BoostSound, SpatialSound, BoostSpatialSound,
 
-    ScreenShake
+    ScreenShake, RadialLight, BeamLight
 };
 export type { Renderable, Constructor, AbstractConstructor, KeyCode, Clean, Temporary };

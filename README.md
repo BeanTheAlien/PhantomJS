@@ -433,6 +433,10 @@ npx typescript "phantom2d.ts"
 - Add `strength`, `falloff` properties to `planetgrav` component.
 ## v3.4.3
 - Start adding lights.
+## v3.4.4
+- Lighting changes.
+- Export lights.
+- TODO: test lighting fx
 
 # Phantom HTML v0.0.1
 ### 0.0.1
