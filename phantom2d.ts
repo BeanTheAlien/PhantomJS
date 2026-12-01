@@ -7499,14 +7499,20 @@ interface LightOptions<T> {
     color: string | Color;
     scene: Scene;
     gen: T;
+    gco?: GCO;
 }
-abstract class Light<T = never> {
+interface LightGenOpts {
+    stop: number[];
+    stopAlpha: number[];
+}
+abstract class Light<T extends LightGenOpts = never> {
     ownGrad?: CanvasGradient;
     x: number;
     y: number;
     color: Color;
     scene: Scene;
     genOpts: T;
+    gco: GCO;
     constructor(opts: LightOptions<T>) {
         this.ownGrad = opts.grad;
         this.x = opts.x;
@@ -7514,35 +7520,59 @@ abstract class Light<T = never> {
         this.color = objIs(opts.color, Color) ? opts.color : Color.fromHex(opts.color);
         this.scene = opts.scene;
         this.genOpts = opts.gen;
+        this.gco = opts.gco ?? "lighter";
     }
     abstract grad(): CanvasGradient;
     abstract render(): void;
     __validate() {
         if(!this.ownGrad) this.ownGrad = this.grad();
     }
+    __stopOK() {
+        if(this.genOpts.stop.length != this.genOpts.stopAlpha.length) throw new MissingStopsError(Math.max(this.genOpts.stop.length, this.genOpts.stopAlpha.length));
+    }
+    __apply(g: CanvasGradient) {
+        const stop = this.genOpts.stop;
+        const astop = this.genOpts.stopAlpha;
+        this.__stopOK();
+        stop.forEach((x, i) => {
+            g.addColorStop(x, this.color.with("a", astop[i]).toRGBA());
+        });
+    }
 }
-interface RadialLightGenOpts {
+interface RadialLightGenOpts extends LightGenOpts {
     rad: number;
-    stop: number[];
-    stopAlpha: number[];
 }
 class RadialLight extends Light<RadialLightGenOpts> {
     grad() {
         const g = this.scene.ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.genOpts.rad);
-        const stop = this.genOpts.stop;
-        const astop = this.genOpts.stopAlpha;
-        if(stop.length != astop.length) throw new MissingStopsError(Math.max(this.genOpts.stop.length, this.genOpts.stopAlpha.length));
-        stop.forEach((x, i) => {
-            g.addColorStop(x, this.color.with("a", astop[i]).toRGBA());
-        });
+        this.__apply(g);
         return g;
     }
     render() {
         this.__validate();
         this.scene.save();
-        this.scene.gco = "lighter";
+        this.scene.gco = this.gco;
         this.scene.circ(this.x, this.y, this.genOpts.rad, this.ownGrad!);
         this.scene.res();
+    }
+}
+interface BeamLightGenOpts extends LightGenOpts {
+    rot: number;
+    len: number;
+    spread: number;
+    w: number;
+}
+class BeamLight extends Light<BeamLightGenOpts> {
+    grad() {
+        const g = this.scene.ctx.createLinearGradient(this.x, this.y, this.x + this.genOpts.len, this.y + this.genOpts.len);
+        this.__apply(g);
+        return g;
+    }
+    render() {
+        this.__validate();
+        this.scene.save();
+        const sw = this.genOpts.w;
+        const ew = Math.tan(this.genOpts.spread / 2) * this.genOpts.len * 2;
     }
 }
 type OpeningMode = "_self" | "_blank" | "_parent" | "_top" | "_unfencedTop";
