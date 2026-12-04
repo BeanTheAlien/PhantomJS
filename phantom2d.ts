@@ -5581,6 +5581,33 @@ class Scene {
     set gco(operation: GCO) {
         this.ctx.globalCompositeOperation = operation;
     }
+    isVisible(object: Entity) {
+        return this.has(object) && this.onScrn(object.getPos(), object.width, object.height);
+    }
+    isVisibleUI(object: SceneUI) {
+        return this.hasUI(object) && this.onScrn(object.pos(), object.width, object.height);
+    }
+    isVisibleMisc(object: Renderable & PositionedContainer) {
+        return this.hasMisc(object) && this.onScrn(new Vector(object.x, object.y), object.width, object.height);
+    }
+    visible() {
+        return this.filter(x => this.isVisible(x));
+    }
+    visibleUI() {
+        return this.filterUI(x => this.isVisibleUI(x));
+    }
+    visibleMisc() {
+        return this.filterMisc(x => "x" in x && "y" in x && typeof x.x == "number" && typeof x.y == "number" && "width" in x && typeof x.width == "number" && "height" in x && typeof x.height == "number" && this.isVisibleMisc(x as Renderable & PositionedContainer));
+    }
+    drop() {
+        this.items = [];
+    }
+    dropUI() {
+        this.ui = [];
+    }
+    dropMisc() {
+        this.misc = [];
+    }
 }
 interface ScreenShakeOptions {
     trauma: number;

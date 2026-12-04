@@ -437,6 +437,10 @@ npx typescript "phantom2d.ts"
 - Lighting changes.
 - Export lights.
 - TODO: test lighting fx
+## v3.5.0
+- Add `isVisible`, `isVisibleUI`, `isVisibleMisc` to `Scene`.
+- Add `visible`, `visibleUI`, `visibleMisc` to `Scene`.
+- Add `drop`, `dropUI`, `dropMisc` to `Scene`.
 
 # Phantom HTML v0.0.1
 ### 0.0.1
