@@ -441,6 +441,8 @@ npx typescript "phantom2d.ts"
 - Add `isVisible`, `isVisibleUI`, `isVisibleMisc` to `Scene`.
 - Add `visible`, `visibleUI`, `visibleMisc` to `Scene`.
 - Add `drop`, `dropUI`, `dropMisc` to `Scene`.
+## v3.5.1
+- Add `BoundImg`.
 
 # Phantom HTML v0.0.1
 ### 0.0.1

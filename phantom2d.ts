@@ -3889,6 +3889,19 @@ class Img {
         return this.img.height;
     }
 }
+class BoundImg extends Img implements Renderable {
+    weld: Entity;
+    scene: Scene;
+    constructor(welding: Entity, scene: Scene, src: string) {
+        super(src);
+        this.weld = welding;
+        this.scene = scene;
+    }
+    update() {}
+    render() {
+        this.scene.img(this, this.weld.x, this.weld.y, this.weld.width, this.weld.height);
+    }
+}
 /**
  * A component to store various elements.
  * @since v0.0.0
