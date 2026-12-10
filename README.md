@@ -443,6 +443,10 @@ npx typescript "phantom2d.ts"
 - Add `drop`, `dropUI`, `dropMisc` to `Scene`.
 ## v3.5.1
 - Add `BoundImg`.
+## v3.6.0
+- Start adding fluid dynamics (to come in v4).
+- Add square-sized scene constructor.
+- Add `canvas()` function.
 
 # Phantom HTML v0.0.1
 ### 0.0.1

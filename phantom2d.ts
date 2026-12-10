@@ -668,10 +668,11 @@ interface BulletObjectOptions extends EntityOptions, Extent {
     decay?: number;
 }
 /**
- * The options for a `Scene`.
- * @since v0.0.0
+ * Base scene options.
+ * 
+ * Introduced with the `sqr` option on newer Scenes (>=v3.6.0).
  */
-interface SceneOptions {
+interface __BaseSceneOptions {
     /**
      * The actual canvas.
      * 
@@ -679,6 +680,20 @@ interface SceneOptions {
      * @since v0.0.0
      */
     canvas: HTMLCanvasElement | HTMLElement | string | null;
+    /**
+     * A border to be applied.
+     * 
+     * It's good practice to add a border to prevent canvas collapse on load.
+     * @since v1.0.20
+     */
+    border?: CSSStyleDeclaration["border"];
+    fit?: FittingMode;
+}
+/**
+ * The options for a `Scene`.
+ * @since v0.0.0
+ */
+interface SceneOptions extends __BaseSceneOptions {
     /**
      * The px width.
      * @since v0.0.0
@@ -692,21 +707,22 @@ interface SceneOptions {
     /**
      * The display width.
      * @since v0.0.0
+     * @deprecated Use `w` and `h` instead.
      */
     cssW?: string;
     /**
      * The display height.
      * @since v0.0.0
+     * @deprecated Use `w` and `h` instead.
      */
     cssH?: string;
+}
+interface SquareSceneOptions extends __BaseSceneOptions {
     /**
-     * A border to be applied.
-     * 
-     * It's good practice to add a border to prevent canvas collapse on load.
-     * @since v1.0.20
+     * The width and height size of the scene.
+     * @since v3.6.0
      */
-    border?: CSSStyleDeclaration["border"];
-    fit?: FittingMode;
+    sqr?: number;
 }
 interface WallObjectOptions extends EntityOptions {}
 /**
@@ -4133,16 +4149,36 @@ class Scene {
     goff: Vector;
     scrnshk?: ScreenShake;
     light: Light[];
-    constructor(opts: SceneOptions) {
+    /**
+     * The preferred `Scene` constructor.
+     * 
+     * Takes the still-in-use `SceneOptions` interface.
+     * @param opts The options.
+     * @since v0.0.0
+     */
+    constructor(opts: SceneOptions);
+    /**
+     * The less preferred `Scene` constructor.
+     * 
+     * Takes the new `SquareSceneOptions` interface.
+     * @param opts The options.
+     * @since v3.6.0
+     */
+    constructor(opts: SquareSceneOptions);
+    constructor(opts: SceneOptions | SquareSceneOptions) {
         if(typeof opts.canvas == "string") {
             opts.canvas = document.getElementById(opts.canvas);
         }
         if(!opts.canvas) throw new NoCanvasError();
         this.canvas = opts.canvas instanceof HTMLCanvasElement ? opts.canvas : opts.canvas as HTMLCanvasElement;
-        if(opts.w) this.canvas.width = opts.w;
-        if(opts.h) this.canvas.height = opts.h;
-        if(opts.cssW) this.canvas.style.width = opts.cssW;
-        if(opts.cssH) this.canvas.style.height = opts.cssH;
+        if("w" in opts && opts.w) this.canvas.width = opts.w;
+        if("h" in opts && opts.h) this.canvas.height = opts.h;
+        if("cssW" in opts && opts.cssW) this.canvas.style.width = opts.cssW;
+        if("cssH" in opts && opts.cssH) this.canvas.style.height = opts.cssH;
+        if("sqr" in opts && opts.sqr) {
+            this.canvas.width = opts.sqr;
+            this.canvas.height = opts.sqr;
+        }
         if(opts.border) this.canvas.style.border = opts.border;
         const ctx = this.canvas.getContext("2d");
         if(!ctx) throw new NoContextError();
@@ -8048,6 +8084,91 @@ class PerlinTerrain1DGenerator extends PerlinTerrain1D {
         }
     }
 }
+interface FluidOptions {
+    scene: Scene;
+}
+/**
+ * Used for fluid dynamics.
+ * 
+ * Solves viscocity with grid solver based on [Jos Stam's "Real-Time Fluid Dynamics for Games"
+ * paper](https://www.dgp.toronto.edu/people/stam/reality/Research/pdf/GDC03.pdf)
+ * and the [Navier-Stokes algorithm](https://en.wikipedia.org/wiki/Navier%E2%80%93Stokes_equations).
+ * 
+ * Spreads velocity using linear solver based on [Gauss-Seidel
+ * relaxation](https://en.wikipedia.org/wiki/Gauss%E2%80%93Seidel_method).
+ * 
+ * Renders using pixel manipulation.
+ * 
+ * Uses [Topaz Bar's Canvas Fluid Solver](https://github.com/topaz1008/canvas-fluid-solver)
+ * for reference.
+ * @since v3.6.0
+ */
+class Fluid implements Renderable {
+    /**
+     * The horizontal velocity for the Eulerian grid.
+     */
+    u: Float32Array;
+    pu: Float32Array;
+    /**
+     * The vertical velocity for the Eulerian grid.
+     */
+    v: Float32Array;
+    pv: Float32Array;
+    /**
+     * The dye density.
+     */
+    d: Float32Array;
+    pd: Float32Array;
+    scene: Scene;
+    home: Scene;
+    size: number;
+    data: ImageData;
+    px: Uint32Array;
+    constructor(opt: FluidOptions) {
+        this.home = opt.scene;
+        this.size = (this.home.width + 2) * (this.home.height + 2);
+        // TODO: convert canvas to OffscreenCanvas
+        this.scene = new Scene({ canvas: canvas(), w: this.home.width, h: this.home.height });
+        this.u = this.__arr();
+        this.v = this.__arr();
+        this.d = this.__arr();
+        this.pu = this.__arr();
+        this.pv = this.__arr();
+        this.pd = this.__arr();
+        this.data = this.scene.ctx.createImageData(this.scene.width, this.scene.height);
+        this.px = new Uint32Array(this.data.data.buffer);
+    }
+    render() {
+        for(let i = 1; i <= this.scene.width; i++) {
+            for(let j = 1; j <= this.scene.height; j++) {
+                const x = i + (this.scene.width + 2) * j;
+                const d = Math.min(255, this.d[x] * 255) | 0;
+                // Little-Endian pixel format (AGBR)
+                this.px[(i - 1) + (j - 1) * this.scene.width] = (255 << 24) | (d << 16) | (d << 8) | d;
+            }
+        }
+        this.scene.setImgData(new Vector(0, 0), this.data);
+        this.home.clear();
+        this.home.ctx.drawImage(this.scene.canvas, 0, 0, this.scene.width, this.scene.height);
+    }
+    update() {
+        // 1. velStep(u, v, uPrev, vPrev, viscosity, dt);
+        // 2. densStep(density, densityPrev, u, v, diffusion, dt);
+    }
+    __arr() {
+        return new Float32Array(this.size);
+    }
+}
+/**
+ * 1. Grid Setup (Eulerian Approach): Store fluid properties—horizontal velocity (u), vertical velocity (v), and dye density (d)—in flat 1D Float32Array buffers for cache efficiency and fast iteration.
+2. Velocity Step:
+	• Add Forces: Inject velocity from mouse/touch movement or gravity.
+	• Diffuse: Spread velocity to neighboring cells based on viscosity using a linear solver (like Gauss-Seidel relaxation).
+	• Project: Enforce incompressibility (lambda * u = 0) by computing the pressure field and subtracting its gradient so mass is conserved.
+	• Advect: Move velocity along itself using semi-Lagrangian backtracing (looking backward in time to see where fluid came from and bilinearly interpolating).
+3. Density Step: Apply the same Diffuse and Advect steps to the visible dye/smoke arrays using the newly updated velocity field.
+
+ */
 
 /**
  * Returns whether 2 objects are in collision.
@@ -8278,6 +8399,17 @@ function objIs<T>(obj: any, ctor: Constructor<T>): obj is T {
     return obj != undefined && obj instanceof ctor;
 }
 /**
+ * Enforces an object to be of a type.
+ * 
+ * Does NOT cast `obj as T`.
+ * @param obj The object to test.
+ * @param ctor The constructor for <T>.
+ * @param def The default value.
+ */
+export function objEnf<T>(obj: any, ctor: Constructor<T>, def: T) {
+    return objIs(obj, ctor) ? obj : def;
+}
+/**
  * Returns a shallow, null value of the type provided.
  * @returns A shallow, null value.
  */
@@ -8437,6 +8569,16 @@ export function normUnb(value: number, method: UnboundedNormalCalcMethod, scale 
         inv: () => value / (value + scale),
         exp: () => Math.exp(-value / scale)
     }[method]();
+}
+/**
+ * Gets an element with the associated ID or creates a new canvas.
+ * 
+ * If the element is not a canvas, creates a canvas instead.
+ * @param id An optional ID to retrieve by.
+ * @returns A canvas.
+ */
+export function canvas(id?: string) {
+    return objEnf(id ? document.getElementById(id) : null, HTMLCanvasElement, document.createElement("canvas"));
 }
 
 export {
