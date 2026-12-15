@@ -1712,7 +1712,7 @@ class Color {
         this.a = a ?? 255;
     }
     toHex() {
-        return [this.r, this.g, this.b, this.a]
+        return "#" + [this.r, this.g, this.b, this.a]
             .map(channel => channel.toString(16).padStart(2, "0"))
             .join("");
     }
@@ -1793,6 +1793,16 @@ class Color {
         let c: Color = this;
         channelPairs.forEach(p => c = c.with(p[0], p[1]));
         return c;
+    }
+    /**
+     * Rounds every channel to the nearest integer.
+     */
+    round() {
+        this.r = Math.round(this.r);
+        this.g = Math.round(this.g);
+        this.b = Math.round(this.b);
+        this.a = Math.round(this.a);
+        return this;
     }
 }
 /**

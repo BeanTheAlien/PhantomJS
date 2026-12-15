@@ -449,6 +449,9 @@ npx tsc "phantom2d.ts"
 - Add `canvas()` function.
 ## v3.6.1
 - Add `draw()` method to Scene.
+## v3.6.2
+- Fix `Color.toHex` to return `#{hex}`.
+- Add `Color.round`.
 
 # Phantom HTML v0.0.1
 ### 0.0.1
