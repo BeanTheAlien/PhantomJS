@@ -49,7 +49,6 @@ async function init() {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link ref="stylesheet" href="testing.css">
     <title>${name}</title>
 </head>
 <body>

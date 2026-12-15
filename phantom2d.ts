@@ -4414,10 +4414,23 @@ class Scene {
         this.ctx.globalAlpha = alpha;
     }
     img(img: HTMLImageElement | Img, x: number, y: number, w: number, h: number) {
-        this.ctx.drawImage(objIs(img, HTMLImageElement) ? img : img.img, x, y, w, h);
+        this.draw(objIs(img, HTMLImageElement) ? img : img.img, x, y, w, h);
     }
     drawImg(path: string, x: number, y: number, w: number, h: number) {
         this.img(new Img(path), x, y, w, h);
+    }
+    /**
+     * The more generic version of an image draw.
+     * 
+     * Does not explicity take an image, but rather a `CanvasImageSource`.
+     * @param src The source of the image.
+     * @param x The x coord.
+     * @param y The y coord.
+     * @param w The width.
+     * @param h The height.
+     */
+    draw(src: CanvasImageSource, x: number, y: number, w: number, h: number) {
+        this.ctx.drawImage(src, x, y, w, h);
     }
     __detm(m: DrawMethod, f1: Function, f2: Function) {
         if(m == "f") f1();

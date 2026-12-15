@@ -447,6 +447,8 @@ npx typescript "phantom2d.ts"
 - Start adding fluid dynamics (to come in v4).
 - Add square-sized scene constructor.
 - Add `canvas()` function.
+## v3.6.1
+- Add `draw()` method to Scene.
 
 # Phantom HTML v0.0.1
 ### 0.0.1
