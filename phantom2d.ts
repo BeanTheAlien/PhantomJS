@@ -5680,6 +5680,9 @@ class Scene {
     dropMisc() {
         this.misc = [];
     }
+    order() {
+        this.items.sort((a, b) => b.z - a.z);
+    }
 }
 interface ScreenShakeOptions {
     trauma: number;
