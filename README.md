@@ -452,6 +452,15 @@ npx tsc "phantom2d.ts"
 ## v3.6.2
 - Fix `Color.toHex` to return `#{hex}`.
 - Add `Color.round`.
+## v4.0.0
+- === TODO ===
+- Geom (rect, circle, etc)
+- Fluid dynamics
+- Particle effects
+- Human ragdolls / ragdoll templates
+- === END TODO ===
+- `Angle.(v)(s)(d)roff` methods.
+- ColorFx additions.
 
 # Phantom HTML v0.0.1
 ### 0.0.1

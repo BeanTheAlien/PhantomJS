@@ -1804,6 +1804,79 @@ class Color {
         this.a = Math.round(this.a);
         return this;
     }
+    /**
+     * Returns the average of all 3 color channels.
+     * @returns The average.
+     */
+    avg() {
+        return (this.r + this.g + this.b) / 3;
+    }
+    /**
+     * (ColorFx) Converts this
+     * color to grayscale.
+     * @returns This Color.
+     */
+    gray() {
+        this.r = 0.2126 * this.r;
+        this.g = 0.7152 * this.g;
+        this.b = 0.0722 * this.b;
+        return this;
+    }
+    /**
+     * (ColorFx) Converts this
+     * color to the inversion color.
+     * @returns This Color.
+     */
+    invert() {
+        this.r = 255 - this.r;
+        this.g = 255 - this.g;
+        this.b = 255 - this.b;
+        return this;
+    }
+    sepia() {
+        this.r = 0.393 * this.r + 0.769 * this.g + 0.189 * this.b;
+        this.g = 0.349 * this.r + 0.686 * this.g + 0.168 * this.b;
+        this.b = 0.272 * this.r + 0.534 * this.g + 0.131 * this.b;
+        return this;
+    }
+    brighten(factor: number) {
+        this.r += factor;
+        this.g += factor;
+        this.b += factor;
+        return this;
+    }
+    contrast(factor: number) {
+        this.r = factor * (this.r - 128) + 128;
+        this.g = factor * (this.g - 128) + 128;
+        this.b = factor * (this.b - 128) + 128;
+        return this;
+    }
+    alpComp(other: Color) {
+        const run = (c: ColorChannel) => (other.a * other[c]) + ((1 - other[c]) * this[c]);
+        this.r = run("a");
+        this.g = run("g");
+        this.b = run("b");
+        return this;
+    }
+    mult(other: Color) {
+        this.r *= other.r;
+        this.g *= other.g;
+        this.b *= other.b;
+        return this;
+    }
+    screen(other: Color) {
+        const run = (c: ColorChannel) => 1 - ((1 - this[c]) * (1 - other[c]));
+        this.r = run("r");
+        this.g = run("g");
+        this.b = run("b");
+        return this;
+    }
+    add(other: Color) {
+        this.r = Math.min(1, this.r + other.r);
+        this.g = Math.min(1, this.g + other.g);
+        this.b = Math.min(1, this.b + other.b);
+        return this;
+    }
 }
 /**
  * The root class of all entities, providing base functionality.
@@ -3061,8 +3134,8 @@ class Vector {
         this.y = y ?? 0;
         this.z = z ?? 1;
     }
-    scale(fx: number, fy: number): void;
-    scale(factor: number): void;
+    scale(fx: number, fy: number): Vector;
+    scale(factor: number): Vector;
     scale(fx: number, fy?: number) {
         this.x *= fx;
         this.y *= fy ?? fx;
@@ -6326,10 +6399,25 @@ class Angle {
     static toVector(rad: number): Vector {
         return new Vector(Math.cos(rad), Math.sin(rad));
     }
+    static vroff(inRadSource: number, roffVal: number) {
+        return Angle.toVector(Angle.roff(inRadSource, roffVal));
+    }
+    static droff(inDegSource: number, roffVal: number) {
+        return Angle.roff(Angle.rad(inDegSource), roffVal);
+    }
+    static vdroff(inDegSource: number, roffVal: number) {
+        return Angle.toVector(Angle.droff(inDegSource, roffVal));
+    }
+    static vsroff(inRadSource: number, roffVal: number, scale: number) {
+        return Angle.vroff(inRadSource, roffVal).scale(scale);
+    }
+    static vsdroff(inDegSource: number, roffVal: number, scale: number) {
+        return Angle.vdroff(inDegSource, roffVal).scale(scale);
+    }
     /**
      * Returns a random offset angle of `roffVal`, converted to radians.
      * @param inRadSource The source angle (in radians).
-     * @param roffVal The amount to offset by.
+     * @param roffVal The amount to offset by (in degrees).
      * @returns An angle +-`roffVal` from `inRadSource` (in radians).
      */
     static roff(inRadSource: number, roffVal: number) {
@@ -8650,6 +8738,6 @@ export {
 
     PerlinTerrain1DGenerator, circInt, BoostSound, SpatialSound, BoostSpatialSound,
 
-    ScreenShake, RadialLight, BeamLight
+    ScreenShake, RadialLight, BeamLight, BoundImg
 };
 export type { Renderable, Constructor, AbstractConstructor, KeyCode, Clean, Temporary };
