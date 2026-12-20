@@ -8744,6 +8744,19 @@ export function normUnb(value: number, method: UnboundedNormalCalcMethod, scale 
 export function canvas(id?: string) {
     return objEnf(id ? document.getElementById(id) : null, HTMLCanvasElement, document.createElement("canvas"));
 }
+/**
+ * Runs a chance for the selection chance
+ * to return either `value1` or `value2`.
+ * @param value1 The first possibility.
+ * @param value2 The second possibility.
+ * @param selectChance The (optional) chance
+ * for the first possibility to be selected.
+ * Default is 50.
+ * @returns Either `value1` or `value2`.
+ */
+function either<T>(value1: T, value2: T, selectChance = 50): T {
+    return chance(selectChance) ? value1 : value2;
+}
 
 export {
     Entity, StaticObject, PhysicsObject, MovingObject, BulletObject,

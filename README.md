@@ -463,6 +463,7 @@ npx tsc "phantom2d.ts"
 - `Angle.(v)(s)(d)roff` methods.
 - ColorFx additions.
 - New `Entity.with`, `Entity.withAll` methods.
+- New `either()` function.
 
 # Phantom HTML v0.0.1
 ### 0.0.1
