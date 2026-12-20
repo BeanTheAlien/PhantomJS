@@ -458,9 +458,11 @@ npx tsc "phantom2d.ts"
 - Fluid dynamics
 - Particle effects
 - Human ragdolls / ragdoll templates
+- PSS implementaion
 - === END TODO ===
 - `Angle.(v)(s)(d)roff` methods.
 - ColorFx additions.
+- New `Entity.with`, `Entity.withAll` methods.
 
 # Phantom HTML v0.0.1
 ### 0.0.1

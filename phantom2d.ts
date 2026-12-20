@@ -1879,6 +1879,33 @@ class Color {
     }
 }
 /**
+ * Phantom Style Sheets.
+ * 
+ * Introduced as part of Phantom 4.
+ * @since v4.0.0
+ */
+interface PSS {
+    /**
+     * The DISPLAY width.
+     * 
+     * Does **NOT** affect the literal width.
+     */
+    width: number;
+    /**
+     * The DISPLAY height.
+     * 
+     * Does **NOT** affect the literal height.
+     */
+    height: number;
+}
+/**
+ * PSS Declaration Source.
+ * 
+ * Used in `Entity`, among other places.
+ * @since v4.0.0
+ */
+type PSSSrc = Partial<PSS>;
+/**
  * The root class of all entities, providing base functionality.
  * @since v0.0.0
  */
@@ -2412,6 +2439,29 @@ class Entity implements Boundaries {
     }
     unbound(boundary: Bound): void {
         ArrayUtil.rm(this.bounds, boundary);
+    }
+    /**
+     * Returns a new `Entity`, where
+     * the supplied key-value pair
+     * is replaced, with this
+     * entity as a source.
+     */
+    with<K extends keyof Entity>(key: K, value: Entity[K]) {
+        const e = clone(this) as Entity;
+        return Object.assign(e, {
+            [key]: value
+        });
+    }
+    /**
+     * Returns a new `Entity`, where
+     * all supplied key-value pairs
+     * are replaced, with this entity
+     * as a source.
+     */
+    withAll(pairs: [keyof Entity, Entity[keyof Entity]][]) {
+        const e = clone(this) as Entity;
+        pairs.forEach(p => Object.assign(e, { [p[0]]: p[1] }));
+        return e;
     }
 }
 /**
@@ -4678,7 +4728,7 @@ class Scene {
         this.items.forEach(i => {
             this.rectRotd(i.x, i.y, i.width, i.height, i.rot, i.color, i.colorsk, i.sksize);
             i.child.forEach(c => {
-                this.rectRotd(c.x, c.y, c.width, c.height, c.rot, c.color, c.colorsk, i.x, i.y);
+                this.rectRotd(c.x, c.y, c.width, c.height, c.rot, c.color, c.colorsk, i.sksize, i.x, i.y);
             });
         });
         this.res();
