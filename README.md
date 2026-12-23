@@ -464,6 +464,7 @@ npx tsc "phantom2d.ts"
 - ColorFx additions.
 - New `Entity.with`, `Entity.withAll` methods.
 - New `either()` function.
+- Add `PCG`.
 
 # Phantom HTML v0.0.1
 ### 0.0.1

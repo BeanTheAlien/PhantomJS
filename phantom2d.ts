@@ -372,6 +372,11 @@ class MissingStopsError extends ErrRoot {
         super("MissingStopsError", `Missing stops in stops or alpha stops (max length received '${max}').`);
     }
 }
+class InvalidStackLengthError extends ErrRoot {
+    constructor() {
+        super("InvalidStackLengthError", "Stack length is less or equal 0. Expected stack length for PCG.");
+    }
+}
 
 /**
  * A storage for items.
@@ -3175,6 +3180,40 @@ interface Range extends RangeX, RangeY {}
  * @since v0.0.0
  */
 class Vector {
+    /**
+     * Left-facing vector.
+     * 
+     * Literal: (-1, 0)
+     */
+    static readonly left = new Vector(-1, 0);
+    /**
+     * Right-facing vector.
+     * 
+     * Literal: (1, 0)
+     */
+    static readonly right = new Vector(1, 0);
+    /**
+     * Up-facing vector.
+     * 
+     * Literal: (0, -1)
+     * 
+     * Note that -1 is the correct y-coord
+     * for game space (upwards is negative).
+     */
+    static readonly up = new Vector(0, -1);
+    /**
+     * Down-facing vector.
+     * 
+     * Literal: (0, 1)
+     * 
+     * Note that 1 is the correct y-coord
+     * for game space (upwards is negative).
+     */
+    static readonly down = new Vector(0, 1);
+    /**
+     * A collection of all vector directions.
+     */
+    static readonly dir = [Vector.left, Vector.right, Vector.up, Vector.down] as const;
     x: number; y: number; z: number;
     constructor();
     constructor(x: number, y: number);
@@ -3300,6 +3339,9 @@ class Vector {
             v.y = random(rg.y0, rg.y1);
         } while(src && nc.some(x => isCol(src, x)));
         return v;
+    }
+    toString() {
+        return `Vector(${this.x}, ${this.y}, ${this.z})`;
     }
 }
 /**
@@ -8334,6 +8376,149 @@ class Fluid implements Renderable {
 
  */
 
+interface PCGMinMaxOpts {
+    /**
+     * The minimum generated rooms.
+     */
+    min: number;
+    /**
+     * The maximum generated rooms.
+     */
+    max: number;
+}
+interface PCGOpts {
+    /**
+     * The chance for PCG to exit generation.
+     */
+    exit: number;
+    /**
+     * The seed for generation.
+     */
+    seed: number;
+}
+interface PCGGen {
+    loc: Vector;
+    exit: Vector[];
+}
+class PCG {
+    out: PCGGen[];
+    /**
+     * The minimum generated rooms.
+     * 
+     * Default is 0 (no required rooms).
+     */
+    min: number;
+    /**
+     * The maxmimum generated rooms.
+     * 
+     * Default is 99999999 (practically infinite rooms).
+     */
+    max: number;
+    /**
+     * The chance for PCG to exit generation.
+     */
+    exit: number;
+    /**
+     * The seed for generation.
+     * 
+     * Default is `mulberrySeed()`.
+     */
+    seed: number;
+    gen: () => number;
+    stack: Vector[];
+    cord: Vector[];
+    constructor(opts: Partial<PCGMinMaxOpts> & PCGOpts) {
+        this.out = [{ loc: new Vector(), exit: [] }];
+        this.min = opts.min ?? 0;
+        this.max = opts.max ?? 99999999;
+        this.exit = opts.exit;
+        this.seed = opts.seed ?? mulberrySeed();
+        this.gen = mulberry32(this.seed);
+        this.stack = [new Vector()];
+        this.cord = [new Vector()];
+    }
+    /**
+     * Automate generation.
+     * 
+     * Runs until generation reaches its maximum or no locations remain.
+     */
+    auto() {
+        while(this.step()) {}
+    }
+    /**
+     * Automates generation as long as `resolution()` returns true.
+     * @param resolution The function to determine when to stop.
+     */
+    until(resolution: () => boolean) {
+        while(resolution() && this.step()) {}
+    }
+    /**
+     * Performs a step of generation.
+     * 
+     * Subject to min/max and exit chance, unlike `force()`.
+     */
+    step() {
+        if(this.stack.length <= 0 || this.cord.length >= this.max) {
+            return false;
+        }
+        if(this.cord.length >= this.min && this.gen() * 100 < this.exit) {
+            this.stack.pop();
+            return this.stack.length > 0;
+        }
+        return this.force();
+    }
+    /**
+     * Performs a step and pushes it regardless of condition.
+     */
+    force() {
+        if(this.stack.length <= 0) {
+            throw new InvalidStackLengthError();
+        }
+        const cr = this.stack[this.stack.length - 1];
+        const ava = Vector.dir.filter(d => {
+            const n = new Vector(cr.x + d.x, cr.y + d.y);
+            return !this.cord.some(c => c.x == n.x && c.y == n.y);
+        });
+        if(ava.length == 0) {
+            this.stack.pop();
+            return this.stack.length > 0;
+        }
+        const dir = ava[randomx(this.gen, 0, ava.length)];
+        const next = new Vector(cr.x + dir.x, cr.y + dir.y);
+        const currentRoom = this.out.find(
+            room => room.loc.x == cr.x && room.loc.y == cr.y
+        );
+        if(!currentRoom) {
+            throw new Error("PCG room data is inconsistent with its coordinate list.");
+        }
+        currentRoom.exit.push(dir);
+        this.out.push({
+            loc: next,
+            exit: this.exits(next, this.cord)
+        });
+        this.cord.push(next);
+        this.stack.push(next);
+        return true;
+    }
+    /**
+     * Resets generation.
+     */
+    reset() {
+        this.stack = [new Vector()];
+        this.out = [{ loc: new Vector(), exit: [] }];
+        this.cord = [new Vector()];
+    }
+    exits(loc: Vector, locs: Vector[]) {
+        const con = (x: number, y: number) => locs.some(l => l.x == x && l.y == y);
+        const out: Vector[] = [];
+        if(con(loc.x - 1, loc.y)) out.push(Vector.left);
+        if(con(loc.x + 1, loc.y)) out.push(Vector.right);
+        if(con(loc.x, loc.y - 1)) out.push(Vector.up);
+        if(con(loc.x, loc.y + 1)) out.push(Vector.down);
+        return out;
+    }
+}
+
 /**
  * Returns whether 2 objects are in collision.
  * @param a Object 1.
@@ -8801,6 +8986,6 @@ export {
 
     PerlinTerrain1DGenerator, circInt, BoostSound, SpatialSound, BoostSpatialSound,
 
-    ScreenShake, RadialLight, BeamLight, BoundImg
+    ScreenShake, RadialLight, BeamLight, BoundImg, PCG, either
 };
 export type { Renderable, Constructor, AbstractConstructor, KeyCode, Clean, Temporary };
