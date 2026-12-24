@@ -567,6 +567,7 @@ interface EntityOptions {
      * @since v2.2.9
      */
     render?: Function;
+    geom?: keyof typeof Geom4Map;
 }
 interface ExpiringEntityOptions extends EntityOptions {
     expr: number;
@@ -1989,6 +1990,7 @@ class Entity implements Boundaries {
     render: Function;
     bounds: Bound<XYAxis>[];
     ct: Custom;
+    geom: keyof typeof Geom4Map;
     constructor();
     constructor(opts: EntityOptions);
     constructor(opts: ExpiringEntityOptions);
@@ -2021,6 +2023,7 @@ class Entity implements Boundaries {
         this.render = opts?.render ?? NoFunc;
         this.bounds = [];
         this.sksize = opts?.sksize ?? 0;
+        this.geom = opts?.geom ?? "rect";
     }
     /**
      * Sets the position, based on a `Vector`.
@@ -5848,6 +5851,18 @@ class Scene {
     order() {
         this.items.sort((a, b) => b.z - a.z);
     }
+    penDown() {
+        this.ctx.beginPath();
+    }
+    penUp() {
+        this.ctx.closePath();
+    }
+    fill() {
+        this.ctx.fill();
+    }
+    stroke() {
+        this.ctx.stroke();
+    }
 }
 interface ScreenShakeOptions {
     trauma: number;
@@ -6247,6 +6262,43 @@ class GeomRect extends Geom { constructor() { super("rect"); } }
  * @since v0.0.0
  */
 class GeomCircle extends Geom { constructor() { super("circle"); } }
+/**
+ * Geometry specifiers for Phantom 4 and onward.
+ */
+interface Geom4 {
+    /**
+     * Is this a valid instance of this `Geom4`?
+     * @param ent The entity to test.
+     */
+    valid(ent: Entity): boolean;
+    /**
+     * Is this entity colliding with the other entity?
+     * @param a The first entity.
+     * @param b The second entity.
+     */
+    collide(a: Entity, b: Entity): boolean;
+    /**
+     * How should this `Geom4` be rendered?
+     * @param self The owning entity.
+     * @param scene The scene reference.
+     */
+    render(self: Entity, scene: Scene): void;
+}
+const Geom4Rect: Geom4 = {
+    valid() {
+        // all entities are rects
+        return true;
+    },
+    collide(a, b) {
+        return isCol(a, b);
+    },
+    render(s, scene) {
+        scene.rect(s.x, s.y, s.width, s.height, s.color);
+    }
+}
+const Geom4Map = {
+    rect: Geom4Rect
+} as const;
 class StorageRoot {
     storage: Storage;
     constructor(obj: Storage) {
@@ -8806,7 +8858,7 @@ function clamp(val: number, min: number, max: number) {
     return Math.min(Math.max(val, min), max);
 }
 function clone<T>(object: T) {
-    return Object.assign({}, object) as T;
+    return structuredClone(object);
 }
 /**
  * Center a positioned container-in-container (CIC).

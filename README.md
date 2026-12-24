@@ -465,6 +465,8 @@ npx tsc "phantom2d.ts"
 - New `Entity.with`, `Entity.withAll` methods.
 - New `either()` function.
 - Add `PCG`.
+- Change `clone` to use `structuredClone`.
+- Add support for `geom` key in entity; no scene support yuet.
 
 # Phantom HTML v0.0.1
 ### 0.0.1
