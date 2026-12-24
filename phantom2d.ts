@@ -4259,6 +4259,10 @@ interface DragWrapHandle extends WrapHandle<MouseEvent> {
 }
 type WrapHandler<E extends Event, T extends WrapHandle<E>> = (handler: T) => void;
 type GCO = CanvasRenderingContext2D["globalCompositeOperation"];
+interface RenderingHints {
+    next: Vector;
+    view: boolean;
+}
 /**
  * The root canvas to display content.
  * 
@@ -4812,6 +4816,72 @@ class Scene {
         this.__renderUI();
         this.__renderMisc();
     }
+    /**
+     * Supplies the offset position as a rendering hint.
+     * @returns The offset position.
+     */
+    offHint(obj: Entity, offEx = new Vector()) {
+        let ox = 0;
+        let oy = 0;
+        if(this.fol) {
+            const fx = this.fol.x + this.fol.width / 2;
+            const fy = this.fol.y + this.fol.height / 2;
+            ox = this.width / 2 - fx;
+            oy = this.height / 2 - fy;
+        }
+        const dx = obj.x + ox + offEx.x + this.goff.x;
+        const dy = obj.y + oy + offEx.y + this.goff.y;
+        return new Vector(dx, dy);
+    }
+    /**
+     * Runs a rendering pass.
+     * 
+     * Adapted from the now deprecated `rectRotd`.
+     * @param obj The object to source.
+     * @param offEx Additional offset.
+     */
+    pass(obj: Entity, offEx = new Vector()) {
+        this.save();
+        this.objRot(obj, obj.rot, offEx);
+        const nx = -obj.width / 2;
+        const ny = -obj.height / 2;
+        this.scale(this.scaleX, this.scaleY);
+        Geom4Map[obj.geom].render(obj.withAll([["x", nx], ["y", ny]]), this);
+        this.res();
+    }
+    objRot(obj: Entity, rot: number, offEx = new Vector()) {
+        const { x, y } = this.offHint(obj, offEx);
+        this.goto(x + obj.width / 2, y + obj.height / 2);
+        this.rot(rot);
+    }
+    /**
+     * Test for OSND (Off-Screen No-Draw).
+     */
+    osnd(obj: Entity, offEx = new Vector()) {
+        const { x, y } = this.offHint(obj, offEx);
+        if(Scene.config.get("osnd") === true) {
+            const sw = obj.width * Math.abs(this.scaleX);
+            const sh = obj.height * Math.abs(this.scaleY);
+            const cos = Math.abs(Math.cos(obj.rot));
+            const sin = Math.abs(Math.sin(obj.rot));
+            const bw = sw * cos + sh * sin;
+            const bh = sw * sin + sh * cos;
+            const cx = x + obj.width / 2;
+            const cy = y + obj.height / 2;
+            // off-screen no draw check
+            // if the x-coord is less than 0 or more than width
+            // or the y-coord is less than 0 or more than height
+            // then it is not on the canvas
+            if (
+                cx + bw / 2 < 0 ||
+                cx - bw / 2 > this.width ||
+                cy + bh / 2 < 0 ||
+                cy - bh / 2 > this.height
+            ) {
+                return this.res();
+            }
+        }
+    }
     rectRotd(ex: number, ey: number, w: number, h: number, rot: number, color: GFill, colorsk: GFill, sksize: number, offX: number = 0, offY: number = 0) {
         let ox = 0;
         let oy = 0;
@@ -5270,9 +5340,9 @@ class Scene {
     mouseInRect(rectPos: Vector, rectW: number, rectH: number): boolean {
         return Vector.inRect(this.mousePos, rectPos, rectW, rectH);
     }
-    frustum(x: number, y: number, r0: number, r1: number, h: number, fillColor: GFill, lineWidth?: number) {
+    __frustum(x: number, y: number, r0: number, r1: number, h: number, c: GFill, m: DrawMethod, lw: number) {
         const topY = y - h;
-        this.ctx.beginPath();
+        this.penDown();
         // 1. Draw Bottom Base (flat line in side view)
         this.ctx.moveTo(x - r0, y);
         this.ctx.lineTo(x + r0, y);
@@ -5284,32 +5354,15 @@ class Scene {
         this.ctx.lineTo(x - r1, topY);
 
         // 4. Close path (Side Slope Left)
-        this.ctx.closePath();
-
-        // Style the frustum
-        this.color = fillColor;
-        this.ctx.fill();
+        this.penUp();
+        this.sksize = lw;
+        this.__detmfs(m, c);
+    }
+    frustum(x: number, y: number, r0: number, r1: number, h: number, fillColor: GFill, lineWidth?: number) {
+        this.__frustum(x, y, r0, r1, h, fillColor, "f", lineWidth ?? 2);
     }
     frustums(x: number, y: number, r0: number, r1: number, h: number, strokeColor: GFill, lineWidth?: number) {
-        const topY = y - h;
-        this.ctx.beginPath();
-        // 1. Draw Bottom Base (flat line in side view)
-        this.ctx.moveTo(x - r0, y);
-        this.ctx.lineTo(x + r0, y);
-
-        // 2. Draw Side Slope Right
-        this.ctx.lineTo(x + r1, topY);
-
-        // 3. Draw Top Base (flat line)
-        this.ctx.lineTo(x - r1, topY);
-
-        // 4. Close path (Side Slope Left)
-        this.ctx.closePath();
-
-        // Style the frustum
-        this.colorsk = strokeColor;
-        this.ctx.lineWidth = lineWidth ?? 2;
-        this.ctx.stroke();
+        this.__frustum(x, y, r0, r1, h, strokeColor, "s", lineWidth ?? 2);
     }
     __tri(p0: Vector, p1: Vector, p2: Vector, color: GFill, m: DrawMethod) {
         this.ctx.beginPath();
@@ -5491,10 +5544,10 @@ class Scene {
     near(pos: Vector, tolerance: number) {
         return this.items.filter(v => v.getPos().near(pos, tolerance * 2));
     }
-    hasByMouse(pos: Vector, tolerance: number) {
+    hasByMouse(tolerance: number) {
         return this.items.some((v) => this.mouseInRect(v.getPos(), v.width + tolerance * 2, v.height + tolerance * 2));
     }
-    getByMouse(pos: Vector, tolerance: number) {
+    getByMouse(tolerance: number) {
         return this.items.find((v): v is Entity => this.mouseInRect(v.getPos(), v.width + tolerance * 2, v.height + tolerance * 2));
     }
     scale(sx: number, sy: number) {

@@ -466,7 +466,9 @@ npx tsc "phantom2d.ts"
 - New `either()` function.
 - Add `PCG`.
 - Change `clone` to use `structuredClone`.
-- Add support for `geom` key in entity; no scene support yuet.
+- Geom Specific
+    - Add support for `geom` key in entity; no scene support yuet.
+    - More support, refactoring with `Scene.pass` method. No idea if anything works.
 
 # Phantom HTML v0.0.1
 ### 0.0.1
